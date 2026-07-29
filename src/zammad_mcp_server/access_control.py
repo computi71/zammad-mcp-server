@@ -28,9 +28,9 @@ class ToolCategory(Enum):
     USERS = "users"
     ORGANIZATIONS = "organizations"
     GROUPS = "groups"
-    SEARCH = "search"
     ADMIN = "admin"
     SYSTEM = "system"
+    KNOWLEDGE_BASE = "knowledge_base"
     ALL = "all"
 
 
@@ -38,26 +38,56 @@ class ToolCategory(Enum):
 TOOL_CATEGORIES: dict[str, ToolCategory] = {
     # Ticket tools
     "get_ticket": ToolCategory.TICKETS,
+    "list_tickets": ToolCategory.TICKETS,
     "search_tickets": ToolCategory.TICKETS,
     "create_ticket": ToolCategory.TICKETS,
     "update_ticket": ToolCategory.TICKETS,
     "delete_ticket": ToolCategory.TICKETS,
+    "get_ticket_summary": ToolCategory.TICKETS,
     "get_ticket_articles": ToolCategory.TICKETS,
+    "get_article": ToolCategory.TICKETS,
+    "get_article_attachment": ToolCategory.TICKETS,
     "create_article": ToolCategory.TICKETS,
     "create_time_accounting": ToolCategory.TICKETS,
     "get_time_accountings": ToolCategory.TICKETS,
+    "get_time_accounting": ToolCategory.TICKETS,
+    "update_time_accounting": ToolCategory.TICKETS,
+    "delete_time_accounting": ToolCategory.TICKETS,
     "get_ticket_stats": ToolCategory.TICKETS,
-    "merge_tickets": ToolCategory.TICKETS,
-    "link_tickets": ToolCategory.TICKETS,
+    "get_ticket_tags": ToolCategory.TICKETS,
+    "add_ticket_tag": ToolCategory.TICKETS,
+    "remove_ticket_tag": ToolCategory.TICKETS,
+    "search_tags": ToolCategory.TICKETS,
+    "get_ticket_links": ToolCategory.TICKETS,
+    "add_ticket_link": ToolCategory.TICKETS,
+    "remove_ticket_link": ToolCategory.TICKETS,
+    "list_mentions": ToolCategory.TICKETS,
+    "create_mention": ToolCategory.TICKETS,
+    "delete_mention": ToolCategory.TICKETS,
+    "get_shared_draft": ToolCategory.TICKETS,
+    "create_shared_draft": ToolCategory.TICKETS,
+    "update_shared_draft": ToolCategory.TICKETS,
+    "delete_shared_draft": ToolCategory.TICKETS,
+    "get_checklist": ToolCategory.TICKETS,
+    "create_checklist": ToolCategory.TICKETS,
+    "update_checklist": ToolCategory.TICKETS,
+    "delete_checklist": ToolCategory.TICKETS,
+    "get_checklist_item": ToolCategory.TICKETS,
+    "create_checklist_item": ToolCategory.TICKETS,
+    "update_checklist_item": ToolCategory.TICKETS,
+    "delete_checklist_item": ToolCategory.TICKETS,
     # User tools
     "get_user": ToolCategory.USERS,
+    "list_users": ToolCategory.USERS,
     "search_users": ToolCategory.USERS,
     "create_user": ToolCategory.USERS,
     "update_user": ToolCategory.USERS,
     "delete_user": ToolCategory.USERS,
+    "create_data_privacy_task": ToolCategory.USERS,
     "get_current_user": ToolCategory.USERS,
     # Organization tools
     "get_organization": ToolCategory.ORGANIZATIONS,
+    "list_organizations": ToolCategory.ORGANIZATIONS,
     "search_organizations": ToolCategory.ORGANIZATIONS,
     "create_organization": ToolCategory.ORGANIZATIONS,
     "update_organization": ToolCategory.ORGANIZATIONS,
@@ -66,16 +96,70 @@ TOOL_CATEGORIES: dict[str, ToolCategory] = {
     "get_group": ToolCategory.GROUPS,
     "list_groups": ToolCategory.GROUPS,
     "create_group": ToolCategory.GROUPS,
-    # Search tools
-    "search": ToolCategory.SEARCH,
-    "full_text_search": ToolCategory.SEARCH,
+    "update_group": ToolCategory.GROUPS,
+    "delete_group": ToolCategory.GROUPS,
     # Admin tools
     "get_ticket_states": ToolCategory.ADMIN,
+    "get_ticket_state": ToolCategory.ADMIN,
+    "create_ticket_state": ToolCategory.ADMIN,
+    "update_ticket_state": ToolCategory.ADMIN,
+    "delete_ticket_state": ToolCategory.ADMIN,
     "get_priorities": ToolCategory.ADMIN,
-    "get_tags": ToolCategory.ADMIN,
+    "get_priority": ToolCategory.ADMIN,
+    "create_priority": ToolCategory.ADMIN,
+    "update_priority": ToolCategory.ADMIN,
+    "delete_priority": ToolCategory.ADMIN,
+    "list_tags": ToolCategory.ADMIN,
+    "create_tag": ToolCategory.ADMIN,
+    "rename_tag": ToolCategory.ADMIN,
+    "delete_tag": ToolCategory.ADMIN,
+    "list_roles": ToolCategory.ADMIN,
+    "get_role": ToolCategory.ADMIN,
+    "create_role": ToolCategory.ADMIN,
+    "update_role": ToolCategory.ADMIN,
+    "list_object_attributes": ToolCategory.ADMIN,
+    "get_object_attribute": ToolCategory.ADMIN,
+    "create_object_attribute": ToolCategory.ADMIN,
+    "update_object_attribute": ToolCategory.ADMIN,
+    "execute_object_migrations": ToolCategory.ADMIN,
+    "list_slas": ToolCategory.ADMIN,
+    "get_sla": ToolCategory.ADMIN,
+    "create_sla": ToolCategory.ADMIN,
+    "update_sla": ToolCategory.ADMIN,
+    "delete_sla": ToolCategory.ADMIN,
+    "list_calendars": ToolCategory.ADMIN,
+    "get_calendar": ToolCategory.ADMIN,
+    "create_calendar": ToolCategory.ADMIN,
+    "update_calendar": ToolCategory.ADMIN,
+    "delete_calendar": ToolCategory.ADMIN,
+    "list_checklist_templates": ToolCategory.ADMIN,
+    "get_checklist_template": ToolCategory.ADMIN,
+    "create_checklist_template": ToolCategory.ADMIN,
+    "update_checklist_template": ToolCategory.ADMIN,
+    "delete_checklist_template": ToolCategory.ADMIN,
+    "list_access_tokens": ToolCategory.ADMIN,
+    "create_access_token": ToolCategory.ADMIN,
+    "delete_access_token": ToolCategory.ADMIN,
     # System tools
     "health_check": ToolCategory.SYSTEM,
     "get_server_info": ToolCategory.SYSTEM,
+    "get_allowed_tools": ToolCategory.SYSTEM,
+    "list_online_notifications": ToolCategory.SYSTEM,
+    "get_online_notification": ToolCategory.SYSTEM,
+    "mark_online_notification_seen": ToolCategory.SYSTEM,
+    "mark_all_online_notifications_read": ToolCategory.SYSTEM,
+    "delete_online_notification": ToolCategory.SYSTEM,
+    # Knowledge base tools
+    "list_knowledge_bases": ToolCategory.KNOWLEDGE_BASE,
+    "get_kb_answer": ToolCategory.KNOWLEDGE_BASE,
+    "create_kb_answer": ToolCategory.KNOWLEDGE_BASE,
+    "update_kb_answer": ToolCategory.KNOWLEDGE_BASE,
+    "delete_kb_answer": ToolCategory.KNOWLEDGE_BASE,
+    "set_kb_answer_state": ToolCategory.KNOWLEDGE_BASE,
+    "get_kb_category": ToolCategory.KNOWLEDGE_BASE,
+    "create_kb_category": ToolCategory.KNOWLEDGE_BASE,
+    "update_kb_category": ToolCategory.KNOWLEDGE_BASE,
+    "delete_kb_category": ToolCategory.KNOWLEDGE_BASE,
 }
 
 
@@ -146,17 +230,13 @@ class AccessController:
         return permission == Permission.ADMIN
 
     def _is_denied(self, tool_name: str) -> bool:
-        """Check if tool is explicitly denied."""
-        # Exact match
+        """Check if tool is explicitly denied (exact or pattern match)."""
         if tool_name in self.policy.denied_tools:
             return True
 
-        # Pattern match
-        for pattern in self.policy.denied_tools:
-            if fnmatch.fnmatch(tool_name, pattern):
-                return True
-
-        return False
+        return any(
+            fnmatch.fnmatch(tool_name, pattern) for pattern in self.policy.denied_tools
+        )
 
     def _get_permission(self, tool_name: str) -> Permission:
         """Get the permission level for a tool."""
@@ -228,6 +308,12 @@ class AccessController:
         allowed_categories_str = os.getenv("MCP_ALLOWED_CATEGORIES", "all")
         allowed_categories = {cat.strip().lower() for cat in allowed_categories_str.split(",")}
 
+        # Categories that additionally get ADMIN permission (deletes etc.)
+        admin_categories_str = os.getenv("MCP_ADMIN_CATEGORIES", "")
+        admin_categories = {
+            cat.strip().lower() for cat in admin_categories_str.split(",") if cat.strip()
+        }
+
         # Build category permissions
         category_permissions: dict[ToolCategory, Permission] = {}
 
@@ -239,6 +325,14 @@ class AccessController:
                     category_permissions[cat] = Permission.WRITE
                 else:
                     category_permissions[cat] = Permission.DENIED
+
+        # ADMIN can only be granted for categories that are also allowed;
+        # MCP_ADMIN_CATEGORIES must not enable otherwise blocked categories.
+        for cat in ToolCategory:
+            if cat.value in admin_categories and (
+                "all" in allowed_categories or cat.value in allowed_categories
+            ):
+                category_permissions[cat] = Permission.ADMIN
 
         # Parse denied tools
         denied_tools_str = os.getenv("MCP_DENIED_TOOLS", "")
