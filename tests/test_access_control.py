@@ -1,16 +1,12 @@
 """Tests for Zammad MCP Server access control."""
 
-import os
 from typing import Any
-
-import pytest
 
 from zammad_mcp_server.access_control import (
     AccessController,
     AccessPolicy,
     Permission,
     ToolCategory,
-    TOOL_CATEGORIES,
 )
 
 
@@ -126,9 +122,16 @@ class TestAccessController:
         )
         controller = AccessController(policy)
 
+        # ADMIN is the highest level and includes write and read access
         assert controller.can_admin("delete_ticket") is True
-        assert controller.can_write("delete_ticket") is False
-        assert controller.can_read("delete_ticket") is False
+        assert controller.can_write("delete_ticket") is True
+        assert controller.can_read("delete_ticket") is True
+
+        # WRITE does not include admin access
+        write_controller = AccessController(
+            AccessPolicy(category_permissions={ToolCategory.TICKETS: Permission.WRITE})
+        )
+        assert write_controller.can_admin("delete_ticket") is False
 
     def test_tool_permission_overrides_category(self) -> None:
         """Test that specific tool permissions override category."""

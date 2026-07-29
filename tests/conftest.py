@@ -1,10 +1,12 @@
 """Test fixtures and configuration for Zammad MCP Server tests."""
 
+import json
 import os
 from datetime import datetime
 from typing import Any
 from unittest.mock import MagicMock
 
+import httpx
 import pytest
 import respx
 from httpx import Response
@@ -13,20 +15,20 @@ from httpx import Response
 os.environ["ZAMMAD_URL"] = "http://test-zammad.local"
 os.environ["ZAMMAD_HTTP_TOKEN"] = "test-token"
 
-from zammad_mcp_server.access_control import AccessController, AccessPolicy, Permission, ToolCategory
+from zammad_mcp_server.access_control import (
+    AccessController,
+    AccessPolicy,
+    Permission,
+    ToolCategory,
+)
 from zammad_mcp_server.client import ZammadClient
 from zammad_mcp_server.models import (
     Article,
     Group,
-    GroupBrief,
     Organization,
-    PriorityBrief,
-    StateBrief,
     Ticket,
     User,
-    UserBrief,
 )
-
 
 # ============== Fixture Factories ==============
 
@@ -174,11 +176,11 @@ def sample_group() -> Group:
 
 @pytest.fixture
 def unrestricted_policy() -> AccessPolicy:
-    """Create an unrestricted access policy."""
+    """Create an unrestricted access policy (including admin operations)."""
     return AccessPolicy(
-        default_permission=Permission.WRITE,
+        default_permission=Permission.ADMIN,
         category_permissions={
-            ToolCategory.ALL: Permission.WRITE,
+            ToolCategory.ALL: Permission.ADMIN,
         },
     )
 
@@ -248,9 +250,33 @@ def mock_httpx_client() -> MagicMock:
 
 # ============== Respx Routes Fixture ==============
 
+def _echo_response(
+    defaults: dict[str, Any],
+    echo_fields: tuple[str, ...],
+    status_code: int = 200,
+) -> Any:
+    """Build a respx side effect that merges request fields into defaults.
+
+    This lets create/update mocks behave like the real API, which echoes
+    the submitted values in its response.
+    """
+
+    def handler(request: Any) -> Response:
+        payload = json.loads(request.content) if request.content else {}
+        data = dict(defaults)
+        data.update({k: payload[k] for k in echo_fields if k in payload})
+        return Response(status_code, json=data)
+
+    return handler
+
+
 @pytest.fixture
 def zammad_api_mock(respx_mock: respx.MockRouter) -> respx.MockRouter:
-    """Setup common Zammad API mock routes."""
+    """Setup common Zammad API mock routes.
+
+    Specific routes (e.g. /tickets/search) must be registered before the
+    url__startswith catch-alls, because respx matches in registration order.
+    """
     base_url = "http://test-zammad.local/api/v1"
 
     # Health check
@@ -268,23 +294,27 @@ def zammad_api_mock(respx_mock: respx.MockRouter) -> respx.MockRouter:
     )
 
     # Ticket routes
-    respx_mock.get(url__startswith=f"{base_url}/tickets/").mock(
-        return_value=Response(200, json=create_ticket_data(expand=True))
-    )
-
     respx_mock.get(url__startswith=f"{base_url}/tickets/search").mock(
         return_value=Response(200, json={
-            "tickets": [create_ticket_data(id=i, expand=True) for i in range(1, 4)],
+            "tickets": [create_ticket_data(ticket_id=i, expand=True) for i in range(1, 4)],
             "tickets_count": 3,
         })
     )
 
+    respx_mock.get(url__startswith=f"{base_url}/tickets/").mock(
+        return_value=Response(200, json=create_ticket_data(expand=True))
+    )
+
     respx_mock.post(f"{base_url}/tickets").mock(
-        return_value=Response(201, json=create_ticket_data(id=999, expand=True))
+        side_effect=_echo_response(
+            create_ticket_data(ticket_id=999, expand=True),
+            ("title",),
+            status_code=201,
+        )
     )
 
     respx_mock.put(url__startswith=f"{base_url}/tickets/").mock(
-        return_value=Response(200, json=create_ticket_data(id=1, title="Updated", expand=True))
+        side_effect=_echo_response(create_ticket_data(expand=True), ("title",))
     )
 
     respx_mock.delete(url__startswith=f"{base_url}/tickets/").mock(
@@ -292,35 +322,43 @@ def zammad_api_mock(respx_mock: respx.MockRouter) -> respx.MockRouter:
     )
 
     # User routes
-    respx_mock.get(url__startswith=f"{base_url}/users/").mock(
-        return_value=Response(200, json=create_user_data(expand=True))
-    )
-
     respx_mock.get(url__startswith=f"{base_url}/users/search").mock(
         return_value=Response(200, json={
-            "users": [create_user_data(id=i) for i in range(1, 4)],
+            "users": [create_user_data(user_id=i) for i in range(1, 4)],
             "users_count": 3,
         })
     )
 
+    respx_mock.get(url__startswith=f"{base_url}/users/").mock(
+        return_value=Response(200, json=create_user_data(expand=True))
+    )
+
     respx_mock.post(f"{base_url}/users").mock(
-        return_value=Response(201, json=create_user_data(id=999))
+        side_effect=_echo_response(
+            create_user_data(user_id=999),
+            ("email", "firstname", "lastname", "login"),
+            status_code=201,
+        )
     )
 
     # Organization routes
-    respx_mock.get(url__startswith=f"{base_url}/organizations/").mock(
-        return_value=Response(200, json=create_organization_data())
-    )
-
     respx_mock.get(url__startswith=f"{base_url}/organizations/search").mock(
         return_value=Response(200, json={
-            "organizations": [create_organization_data(id=i) for i in range(1, 4)],
+            "organizations": [create_organization_data(org_id=i) for i in range(1, 4)],
             "organizations_count": 3,
         })
     )
 
+    respx_mock.get(url__startswith=f"{base_url}/organizations/").mock(
+        return_value=Response(200, json=create_organization_data())
+    )
+
     respx_mock.post(f"{base_url}/organizations").mock(
-        return_value=Response(201, json=create_organization_data(id=999))
+        side_effect=_echo_response(
+            create_organization_data(org_id=999),
+            ("name",),
+            status_code=201,
+        )
     )
 
     # Group routes
@@ -358,12 +396,16 @@ def zammad_api_mock(respx_mock: respx.MockRouter) -> respx.MockRouter:
     # Article routes
     respx_mock.get(url__startswith=f"{base_url}/ticket_articles/by_ticket/").mock(
         return_value=Response(200, json={
-            "ticket_articles": [create_article_data(id=i) for i in range(1, 4)]
+            "ticket_articles": [create_article_data(article_id=i) for i in range(1, 4)]
         })
     )
 
     respx_mock.post(f"{base_url}/ticket_articles").mock(
-        return_value=Response(201, json=create_article_data(id=999))
+        side_effect=_echo_response(
+            create_article_data(article_id=999),
+            ("body", "subject", "internal"),
+            status_code=201,
+        )
     )
 
     return respx_mock

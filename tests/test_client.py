@@ -1,7 +1,6 @@
 """Tests for Zammad MCP Server client."""
 
 from typing import Any
-from unittest.mock import MagicMock, patch
 
 import httpx
 import pytest
@@ -9,16 +8,16 @@ import respx
 from httpx import Response
 
 from zammad_mcp_server.client import (
-    ZammadClient,
-    ZammadClientError,
     AuthenticationError,
     NotFoundError,
+    ZammadClient,
+    ZammadClientError,
 )
 from zammad_mcp_server.models import (
+    ArticleCreateRequest,
+    OrganizationCreateRequest,
     TicketCreateRequest,
     UserCreateRequest,
-    OrganizationCreateRequest,
-    ArticleCreateRequest,
 )
 
 
@@ -58,16 +57,21 @@ class TestZammadClientInitialization:
         )
         assert client._get_auth_method() == "http_token"
 
-    def test_auth_method_oauth2(self) -> None:
+    def test_auth_method_oauth2(self, monkeypatch: Any) -> None:
         """Test OAuth2 authentication method detection."""
+        monkeypatch.delenv("ZAMMAD_HTTP_TOKEN", raising=False)
+
         client = ZammadClient(
             url="http://test.local",
             oauth2_token="oauth123",
         )
         assert client._get_auth_method() == "oauth2"
 
-    def test_auth_method_basic(self) -> None:
+    def test_auth_method_basic(self, monkeypatch: Any) -> None:
         """Test basic authentication method detection."""
+        monkeypatch.delenv("ZAMMAD_HTTP_TOKEN", raising=False)
+        monkeypatch.delenv("ZAMMAD_OAUTH2_TOKEN", raising=False)
+
         client = ZammadClient(
             url="http://test.local",
             username="user",
@@ -289,13 +293,13 @@ class TestZammadClientErrors:
 
     def test_authentication_error(self, respx_mock: respx.MockRouter) -> None:
         """Test handling of 401 authentication error."""
-        respx_mock.get("http://test-zammad.local/api/v1/ping").mock(
+        respx_mock.get("http://test-zammad.local/api/v1/system/").mock(
             return_value=Response(401, json={"error": "Unauthorized"})
         )
 
         client = ZammadClient()
         with pytest.raises(AuthenticationError):
-            client.health_check()
+            client.get_server_info()
 
     def test_not_found_error(self, respx_mock: respx.MockRouter) -> None:
         """Test handling of 404 not found error."""
@@ -309,13 +313,23 @@ class TestZammadClientErrors:
 
     def test_server_error(self, respx_mock: respx.MockRouter) -> None:
         """Test handling of 500 server error."""
-        respx_mock.get("http://test-zammad.local/api/v1/ping").mock(
+        respx_mock.get("http://test-zammad.local/api/v1/system/").mock(
             return_value=Response(500, text="Internal Server Error")
         )
 
         client = ZammadClient()
         with pytest.raises(ZammadClientError):
-            client.health_check()
+            client.get_server_info()
+
+    def test_health_check_reports_unhealthy(self, respx_mock: respx.MockRouter) -> None:
+        """Test that health_check swallows errors and reports unhealthy."""
+        respx_mock.get("http://test-zammad.local/api/v1/ping").mock(
+            return_value=Response(500, text="Internal Server Error")
+        )
+
+        client = ZammadClient()
+        result = client.health_check()
+        assert result["status"] == "unhealthy"
 
     def test_network_error(self, respx_mock: respx.MockRouter) -> None:
         """Test handling of network errors."""
