@@ -1,13 +1,13 @@
 """Pydantic models for Zammad MCP Server."""
 
 from datetime import datetime
-from enum import Enum
-from typing import Any, Literal
+from enum import StrEnum
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
-class TicketState(str, Enum):
+class TicketState(StrEnum):
     """Ticket state values."""
 
     NEW = "new"
@@ -19,7 +19,7 @@ class TicketState(str, Enum):
     REMOVED = "removed"
 
 
-class TicketPriority(str, Enum):
+class TicketPriority(StrEnum):
     """Ticket priority values."""
 
     LOW = "1 low"
@@ -28,7 +28,7 @@ class TicketPriority(str, Enum):
     CRITICAL = "critical"
 
 
-class ArticleType(str, Enum):
+class ArticleType(StrEnum):
     """Article type values."""
 
     EMAIL = "email"
@@ -40,7 +40,7 @@ class ArticleType(str, Enum):
     FACEBOOK = "facebook"
 
 
-class Visibility(str, Enum):
+class Visibility(StrEnum):
     """Article visibility."""
 
     INTERNAL = "internal"
@@ -50,7 +50,7 @@ class Visibility(str, Enum):
 class StateBrief(BaseModel):
     """Brief state information."""
 
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="allow", populate_by_name=True)
 
     id: int
     name: str
@@ -128,7 +128,7 @@ class Article(BaseModel):
 class Ticket(BaseModel):
     """Zammad ticket model."""
 
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="allow", populate_by_name=True)
 
     id: int
     number: str | None = None
@@ -152,10 +152,8 @@ class Ticket(BaseModel):
     def parse_expandable_field(cls, v: Any) -> Any:
         """Handle both object and string representations from API."""
         if isinstance(v, dict):
-            field_name = cls.model_fields.get("group")  # type: ignore
-            if "stateType" in v:
-                return StateBrief.model_validate(v)
-            elif "state_type" in v:
+            field_name = cls.model_fields.get("group")
+            if "stateType" in v or "state_type" in v:
                 return StateBrief.model_validate(v)
             elif field_name and field_name.alias == "group":
                 return GroupBrief.model_validate(v)
@@ -191,7 +189,7 @@ class Ticket(BaseModel):
 class User(BaseModel):
     """Zammad user model."""
 
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="allow", populate_by_name=True)
 
     id: int
     login: str | None = None
@@ -225,7 +223,7 @@ class User(BaseModel):
 class Organization(BaseModel):
     """Zammad organization model."""
 
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="allow", populate_by_name=True)
 
     id: int
     name: str
@@ -242,7 +240,7 @@ class Organization(BaseModel):
 class Group(BaseModel):
     """Zammad group model."""
 
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="allow", populate_by_name=True)
 
     id: int
     name: str
@@ -317,6 +315,10 @@ class TicketUpdateRequest(BaseModel):
     state: TicketState | None = None
     priority: TicketPriority | None = None
     pending_time: datetime | None = None
+    # Optionaler neuer Artikel, der zusammen mit dem Update angelegt wird
+    article_body: str | None = None
+    article_type: ArticleType = ArticleType.NOTE
+    article_internal: bool = False
 
 
 class ArticleCreateRequest(BaseModel):
@@ -331,6 +333,11 @@ class ArticleCreateRequest(BaseModel):
     internal: bool = False
     to: str | None = None
     cc: str | None = None
+    content_type: str | None = Field(default=None, pattern=r"^text/(plain|html)$")
+    # Artikel im Namen eines anderen Benutzers anlegen (z. B. Kundenanruf)
+    origin_by_id: int | None = None
+    # Anhaenge gemaess Zammad-API: filename, data (Base64), mime-type
+    attachments: list[dict[str, str]] | None = None
     # Zeiterfassung: erfasste Zeit in der im Zammad konfigurierten Einheit
     # (z. B. Minuten). Wird nach dem Anlegen des Artikels als Time-Accounting
     # gebucht und mit dem Artikel verknuepft.
