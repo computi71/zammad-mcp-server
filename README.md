@@ -214,45 +214,84 @@ pytest tests/test_models.py -v
 
 ## Available MCP tools
 
-The server provides 30+ MCP tools for Zammad, organized into categories. Full reference: [Tools Reference](https://openticketai.com/en/docs/zammad-mcp-server/tools/)
+The server provides 117 MCP tools covering every resource documented in the
+[Zammad REST API](https://docs.zammad.org/en/latest/api/intro.html), organized
+into categories. Full reference: [Tools Reference](https://openticketai.com/en/docs/zammad-mcp-server/tools/)
+
+The only documented API intentionally not exposed is the
+[Generic CTI integration](https://docs.zammad.org/en/latest/api/generic-cti/),
+which uses its own inbound authentication and does not fit the MCP model.
 
 ### Tickets
-- `get_ticket` - Get ticket details
-- `search_tickets` - Search with filters
-- `create_ticket` - Create new tickets
-- `update_ticket` - Update ticket properties
+- `get_ticket` / `list_tickets` / `search_tickets` - Read and find tickets
+- `create_ticket` / `update_ticket` - Create and modify tickets
+  (`update_ticket` can add an article and set `pending_time` in the same call)
 - `delete_ticket` - Delete tickets (admin)
-- `get_ticket_articles` - Get all messages
-- `create_article` - Add responses/notes (optional `time_unit` books linked time accounting)
-- `create_time_accounting` - Book time on a ticket (unit as configured in Zammad, e.g. minutes)
-- `get_time_accountings` - List booked time entries and their total for a ticket
+- `get_ticket_summary` - AI-generated ticket summary (Zammad summary feature)
 - `get_ticket_stats` - Analytics and metrics
-- `get_ticket_states` - List available states
-- `get_priorities` - List priority levels
+- `get_ticket_articles` / `get_article` - Read messages
+- `get_article_attachment` - Download an attachment (Base64)
+- `create_article` - Add responses/notes (supports `content_type`,
+  `origin_by_id`, `attachments`; optional `time_unit` books linked time accounting)
+- `create_time_accounting` / `get_time_accountings` / `get_time_accounting` /
+  `update_time_accounting` / `delete_time_accounting` - Time accounting
+- `get_ticket_tags` / `add_ticket_tag` / `remove_ticket_tag` / `search_tags` - Tags
+- `get_ticket_links` / `add_ticket_link` / `remove_ticket_link` - Ticket links
+- `list_mentions` / `create_mention` / `delete_mention` - Subscriptions
+- `get_shared_draft` / `create_shared_draft` / `update_shared_draft` /
+  `delete_shared_draft` - Shared drafts
+- `get_checklist` / `create_checklist` / `update_checklist` / `delete_checklist` /
+  `get_checklist_item` / `create_checklist_item` / `update_checklist_item` /
+  `delete_checklist_item` - Ticket checklists
 
 ### Users
-- `get_user` - Get user details
-- `search_users` - Find users
-- `create_user` - Add new users
-- `update_user` - Modify user properties
-- `delete_user` - Remove users (admin)
+- `get_user` / `list_users` / `search_users` - Read and find users
+- `create_user` / `update_user` - Create and modify users
+- `delete_user` - Remove users directly (admin)
+- `create_data_privacy_task` - Zammad's recommended user deletion incl. tickets (admin)
 - `get_current_user` - Get authenticated user
 
 ### Organizations
-- `get_organization` - Get organization details
-- `search_organizations` - Find organizations
-- `create_organization` - Add organizations
-- `update_organization` - Modify organizations
+- `get_organization` / `list_organizations` / `search_organizations` - Read and find
+- `create_organization` / `update_organization` - Create and modify
 - `delete_organization` - Remove organizations (admin)
 
 ### Groups
-- `get_group` - Get group details
-- `list_groups` - List all groups
+- `get_group` / `list_groups` - Read groups
+- `create_group` / `update_group` - Create and modify groups
+- `delete_group` - Remove groups (admin)
+
+### Admin
+- `get_ticket_states` / `get_ticket_state` / `create_ticket_state` /
+  `update_ticket_state` / `delete_ticket_state` - Ticket states
+- `get_priorities` / `get_priority` / `create_priority` / `update_priority` /
+  `delete_priority` - Ticket priorities
+- `list_tags` / `create_tag` / `rename_tag` / `delete_tag` - Tag administration
+- `list_roles` / `get_role` / `create_role` / `update_role` - Roles
+- `list_object_attributes` / `get_object_attribute` / `create_object_attribute` /
+  `update_object_attribute` / `execute_object_migrations` - Object manager
+- `list_slas` / `get_sla` / `create_sla` / `update_sla` / `delete_sla` - SLAs
+- `list_calendars` / `get_calendar` / `create_calendar` / `update_calendar` /
+  `delete_calendar` - Calendars
+- `list_checklist_templates` / `get_checklist_template` /
+  `create_checklist_template` / `update_checklist_template` /
+  `delete_checklist_template` - Checklist templates
+- `list_access_tokens` / `create_access_token` / `delete_access_token` - API tokens
+
+### Knowledge Base
+- `list_knowledge_bases` - Load all knowledge base data
+- `get_kb_answer` / `create_kb_answer` / `update_kb_answer` / `delete_kb_answer` /
+  `set_kb_answer_state` - Answers incl. publish/archive workflow
+- `get_kb_category` / `create_kb_category` / `update_kb_category` /
+  `delete_kb_category` - Categories
 
 ### System
 - `health_check` - Check server health
 - `get_server_info` - Get Zammad version/info
 - `get_allowed_tools` - List accessible tools
+- `list_online_notifications` / `get_online_notification` /
+  `mark_online_notification_seen` / `mark_all_online_notifications_read` /
+  `delete_online_notification` - Online notifications
 
 ## Access control & security
 
@@ -272,7 +311,12 @@ The server includes a sophisticated access control system so you can safely conn
 MCP_ALLOWED_CATEGORIES=all
 
 # Allow specific categories only
+# (tickets, users, organizations, groups, admin, system, knowledge_base)
 MCP_ALLOWED_CATEGORIES=tickets,groups,system
+
+# Grant ADMIN level (deletion etc.) to selected categories; without this,
+# allowed categories are limited to WRITE and admin-level tools stay blocked
+MCP_ADMIN_CATEGORIES=tickets
 
 # Deny specific dangerous tools
 MCP_DENIED_TOOLS=delete_ticket,delete_user,delete_organization
