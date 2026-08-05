@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `create_ticket` now accepts an optional `ticket_type` parameter. It is mapped
+  to the Zammad API `type` field (e.g. `Problem`, `Incident`, `Request`); the
+  distinct parameter name avoids shadowing the Python builtin `type` and mirrors
+  the existing `article_type` mapping. When omitted, the system default applies.
+
 ## 0.3.0 (Fork: computi71)
 
 ### Added

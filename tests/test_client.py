@@ -155,6 +155,40 @@ class TestZammadClientRequests:
         assert ticket.id is not None
         assert ticket.title == "New Ticket"
 
+    def test_create_ticket_with_type(self, respx_mock: respx.MockRouter) -> None:
+        """ticket_type must be sent to the API as the 'type' field."""
+        route = respx_mock.post("http://test-zammad.local/api/v1/tickets").mock(
+            return_value=Response(201, json={"id": 1, "title": "Problem Ticket"})
+        )
+        client = ZammadClient()
+        request = TicketCreateRequest(
+            title="Problem Ticket",
+            group="IT-Hotline",
+            ticket_type="Problem",
+        )
+
+        client.create_ticket(request)
+
+        import json
+
+        payload = json.loads(route.calls.last.request.content)
+        assert payload["type"] == "Problem"
+
+    def test_create_ticket_without_type(self, respx_mock: respx.MockRouter) -> None:
+        """No 'type' field is sent when ticket_type is omitted."""
+        route = respx_mock.post("http://test-zammad.local/api/v1/tickets").mock(
+            return_value=Response(201, json={"id": 1, "title": "Plain Ticket"})
+        )
+        client = ZammadClient()
+        request = TicketCreateRequest(title="Plain Ticket", group="Support")
+
+        client.create_ticket(request)
+
+        import json
+
+        payload = json.loads(route.calls.last.request.content)
+        assert "type" not in payload
+
     def test_update_ticket(self, zammad_api_mock: Any) -> None:
         """Test updating a ticket."""
         client = ZammadClient()

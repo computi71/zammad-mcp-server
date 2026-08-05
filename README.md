@@ -225,7 +225,8 @@ which uses its own inbound authentication and does not fit the MCP model.
 ### Tickets
 - `get_ticket` / `list_tickets` / `search_tickets` - Read and find tickets
 - `create_ticket` / `update_ticket` - Create and modify tickets
-  (`update_ticket` can add an article and set `pending_time` in the same call)
+  (`create_ticket` accepts an optional `ticket_type`, e.g. `Problem`;
+  `update_ticket` can add an article and set `pending_time` in the same call)
 - `delete_ticket` - Delete tickets (admin)
 - `get_ticket_summary` - AI-generated ticket summary (Zammad summary feature)
 - `get_ticket_stats` - Analytics and metrics

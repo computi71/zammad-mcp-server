@@ -237,6 +237,7 @@ def create_ticket(
     title: str,
     group: str,
     customer: str | None = None,
+    ticket_type: str | None = None,
     state: str | None = None,
     priority: str | None = None,
     article_subject: str | None = None,
@@ -250,6 +251,8 @@ def create_ticket(
         title: Ticket title/subject
         group: Group to assign the ticket to
         customer: Customer email or login
+        ticket_type: Ticket type as configured in Zammad (e.g. 'Problem',
+            'Incident', 'Request'). Left unset uses the system default.
         state: Initial state (default: 'new')
         priority: Priority level (e.g., '1 low', '2 normal', '3 high')
         article_subject: Subject for the initial article
@@ -275,6 +278,7 @@ def create_ticket(
         title=title,
         group=group,
         customer=customer,
+        ticket_type=ticket_type,
         state=state,  # type: ignore
         priority=priority,  # type: ignore
         article_subject=article_subject,

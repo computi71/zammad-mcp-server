@@ -281,6 +281,8 @@ class ZammadClient:
 
         if request.customer:
             data["customer"] = request.customer
+        if request.ticket_type:
+            data["type"] = request.ticket_type
         if request.state:
             data["state"] = request.state.value
         if request.priority:

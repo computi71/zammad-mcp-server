@@ -296,6 +296,9 @@ class TicketCreateRequest(BaseModel):
     title: str = Field(..., min_length=1, max_length=500)
     group: str = Field(..., min_length=1)
     customer: str | None = None
+    # Zammad-Tickettyp (z. B. 'Problem', 'Incident'). Wird im Payload auf
+    # das API-Feld 'type' abgebildet; Feldname vermeidet den Builtin-Shadow.
+    ticket_type: str | None = None
     state: TicketState | None = None
     priority: TicketPriority | None = None
     article_subject: str | None = Field(None, max_length=500)
