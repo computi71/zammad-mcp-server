@@ -8,7 +8,14 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class TicketState(StrEnum):
-    """Ticket state values."""
+    """Ticket state values shipped with Zammad.
+
+    Kept for reference and backwards compatibility. Do NOT validate against
+    this enum: an installation may define any number of additional states,
+    and half of them are custom on a typical instance. Requests carry the
+    state as a plain string; ``ZammadClient.validate_state`` checks it
+    against ``/api/v1/ticket_states``.
+    """
 
     NEW = "new"
     OPEN = "open"
@@ -26,6 +33,19 @@ class TicketPriority(StrEnum):
     NORMAL = "2 normal"
     HIGH = "3 high"
     CRITICAL = "critical"
+
+
+class ArticleSender(StrEnum):
+    """Article sender values.
+
+    Zammad accepts exactly these three. The sender decides whom the article
+    belongs to: the opening article of a reported fault is the reporter's, so
+    ``CUSTOMER``. ``SYSTEM`` articles are not readable by users.
+    """
+
+    AGENT = "Agent"
+    CUSTOMER = "Customer"
+    SYSTEM = "System"
 
 
 class ArticleType(StrEnum):
@@ -296,15 +316,23 @@ class TicketCreateRequest(BaseModel):
     title: str = Field(..., min_length=1, max_length=500)
     group: str = Field(..., min_length=1)
     customer: str | None = None
+    owner: str | None = None
     # Zammad-Tickettyp (z. B. 'Problem', 'Incident'). Wird im Payload auf
     # das API-Feld 'type' abgebildet; Feldname vermeidet den Builtin-Shadow.
     ticket_type: str | None = None
-    state: TicketState | None = None
-    priority: TicketPriority | None = None
+    # Freier Text, gegen die Installation geprueft, nicht gegen ein Enum
+    state: str | None = None
+    priority: str | None = None
     article_subject: str | None = Field(None, max_length=500)
     article_body: str | None = None
     article_type: ArticleType = ArticleType.NOTE
     article_internal: bool = False
+    # 'Customer', 'Agent' oder 'System'. Der Eroeffnungsartikel eines
+    # gemeldeten Fehlers gehoert dem Melder, also 'Customer'.
+    article_sender: ArticleSender | None = None
+    # Artikel im Namen dieses Benutzers anlegen (verlangt ticket.agent)
+    article_origin_by_id: int | None = None
+    article_content_type: str | None = None
 
 
 class TicketUpdateRequest(BaseModel):
@@ -315,8 +343,9 @@ class TicketUpdateRequest(BaseModel):
     title: str | None = Field(None, max_length=500)
     group: str | None = None
     owner: str | None = None
-    state: TicketState | None = None
-    priority: TicketPriority | None = None
+    # Freier Text, gegen die Installation geprueft, nicht gegen ein Enum
+    state: str | None = None
+    priority: str | None = None
     pending_time: datetime | None = None
     # Optionaler neuer Artikel, der zusammen mit dem Update angelegt wird
     article_body: str | None = None

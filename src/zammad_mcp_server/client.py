@@ -272,6 +272,40 @@ class ZammadClient:
             total_pages=(total_count + per_page - 1) // per_page,
         )
 
+    def validate_state(self, name: str) -> str:
+        """Check a state name against the installation.
+
+        An installation may define any number of own states. Validating
+        against a fixed enum makes half of them unreachable, so the check
+        runs against ``/api/v1/ticket_states``.
+
+        Raises:
+            ValueError: if no active state carries that name. The message
+                lists the valid names, since a silent fallback would leave
+                the caller believing the state had been set.
+        """
+        known = [s.get("name") for s in self.get_ticket_states() if s.get("active")]
+        if name in known:
+            return name
+        raise ValueError(
+            f"Unknown ticket state {name!r}. This installation has: "
+            + ", ".join(sorted(n for n in known if n))
+        )
+
+    def validate_priority(self, name: str) -> str:
+        """Check a priority name against the installation.
+
+        Raises:
+            ValueError: if no active priority carries that name.
+        """
+        known = [p.get("name") for p in self.get_priorities() if p.get("active")]
+        if name in known:
+            return name
+        raise ValueError(
+            f"Unknown ticket priority {name!r}. This installation has: "
+            + ", ".join(sorted(n for n in known if n))
+        )
+
     def create_ticket(self, request: TicketCreateRequest) -> Ticket:
         """Create a new ticket."""
         data: dict[str, Any] = {
@@ -281,21 +315,33 @@ class ZammadClient:
 
         if request.customer:
             data["customer"] = request.customer
+        if request.owner:
+            data["owner"] = request.owner
         if request.ticket_type:
             data["type"] = request.ticket_type
         if request.state:
-            data["state"] = request.state.value
+            data["state"] = self.validate_state(request.state)
         if request.priority:
-            data["priority"] = request.priority.value
+            data["priority"] = self.validate_priority(request.priority)
 
         # Include initial article if provided
         if request.article_body:
-            data["article"] = {
-                "subject": request.article_subject or request.title,
+            article: dict[str, Any] = {
                 "body": request.article_body,
                 "type": request.article_type.value,
                 "internal": request.article_internal,
             }
+            # Kein Rueckfall auf den Titel: die Oberflaeche laesst den Betreff
+            # leer, ein abgeleiteter Betreff wiederholt nur den Titel.
+            if request.article_subject:
+                article["subject"] = request.article_subject
+            if request.article_sender:
+                article["sender"] = request.article_sender.value
+            if request.article_origin_by_id is not None:
+                article["origin_by_id"] = request.article_origin_by_id
+            if request.article_content_type:
+                article["content_type"] = request.article_content_type
+            data["article"] = article
 
         result = self._request("POST", "/tickets", json=data)
         return Ticket.model_validate(result)
@@ -315,9 +361,9 @@ class ZammadClient:
         if request.owner:
             data["owner"] = request.owner
         if request.state:
-            data["state"] = request.state.value
+            data["state"] = self.validate_state(request.state)
         if request.priority:
-            data["priority"] = request.priority.value
+            data["priority"] = self.validate_priority(request.priority)
         if request.pending_time:
             data["pending_time"] = request.pending_time.isoformat()
         if request.article_body:

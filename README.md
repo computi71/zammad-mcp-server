@@ -227,6 +227,33 @@ which uses its own inbound authentication and does not fit the MCP model.
 - `create_ticket` / `update_ticket` - Create and modify tickets
   (`create_ticket` accepts an optional `ticket_type`, e.g. `Problem`;
   `update_ticket` can add an article and set `pending_time` in the same call)
+
+  `state` and `priority` accept any value the installation defines, not just
+  Zammad's built-ins. They are checked against `/api/v1/ticket_states` and
+  `/api/v1/ticket_priorities`; an unknown name raises an error listing the
+  valid ones.
+
+  To open a ticket the way the web UI does, the opening article has to belong
+  to the reporter — `sender: Customer` and `origin_by_id` — while the agent
+  processing it is the `owner`:
+
+  ```python
+  create_ticket(
+      title="Upload fails with HTTP 500",
+      group="IT-Hotline",
+      customer="reporter",              # the person who has the problem
+      owner="agent",                    # the person working on it
+      ticket_type="Problem",
+      article_type="phone",             # "incoming call" in the UI
+      article_sender="Customer",        # the article is the reporter's
+      article_origin_by_id=168,         # on behalf of that user
+      article_internal=False,           # an opening article is visible
+      article_body="...",               # the reported fault goes here
+  )
+  ```
+
+  Leave `article_subject` unset unless the article really needs one: the web
+  UI leaves it empty.
 - `delete_ticket` - Delete tickets (admin)
 - `get_ticket_summary` - AI-generated ticket summary (Zammad summary feature)
 - `get_ticket_stats` - Analytics and metrics

@@ -4,13 +4,19 @@ import base64
 import json
 from typing import Any
 
+import pytest
 import respx
 from httpx import Response
 
 from zammad_mcp_server import server as server_module
 from zammad_mcp_server.access_control import TOOL_CATEGORIES
 from zammad_mcp_server.client import ZammadClient
-from zammad_mcp_server.models import ArticleCreateRequest, TicketUpdateRequest
+from zammad_mcp_server.models import (
+    ArticleCreateRequest,
+    ArticleSender,
+    TicketCreateRequest,
+    TicketUpdateRequest,
+)
 from zammad_mcp_server.server import mcp
 
 BASE_URL = "http://test-zammad.local/api/v1"
@@ -74,6 +80,16 @@ class TestTicketExtensions:
 
     @respx.mock
     def test_update_ticket_with_article_and_pending_time(self) -> None:
+        # The state is checked against the installation, so /ticket_states
+        # has to answer.
+        respx.get(f"{BASE_URL}/ticket_states").mock(
+            return_value=Response(
+                200,
+                json=[
+                    {"id": 3, "name": "pending reminder", "active": True},
+                ],
+            )
+        )
         route = respx.put(f"{BASE_URL}/tickets/7").mock(
             return_value=Response(200, json={"id": 7, "title": "T"})
         )
@@ -90,6 +106,101 @@ class TestTicketExtensions:
         sent = json.loads(route.calls.last.request.content)
         assert sent["pending_time"].startswith("2026-08-01T09:00:00")
         assert sent["article"] == {"body": "Warten auf Kunde", "type": "note", "internal": True}
+
+    @respx.mock
+    def test_update_ticket_accepts_a_state_the_installation_defines(self) -> None:
+        """A state that is not one of Zammad's built-ins must reach the API.
+
+        Half the states of a grown installation are its own. They used to be
+        dropped silently: the call returned HTTP 200 and changed nothing.
+        """
+        respx.get(f"{BASE_URL}/ticket_states").mock(
+            return_value=Response(
+                200,
+                json=[
+                    {"id": 2, "name": "open", "active": True},
+                    {"id": 12, "name": "Spam", "active": True},
+                ],
+            )
+        )
+        route = respx.put(f"{BASE_URL}/tickets/7").mock(
+            return_value=Response(200, json={"id": 7, "title": "T"})
+        )
+        request = TicketUpdateRequest.model_validate({"state": "Spam"})
+        make_client().update_ticket(7, request)
+
+        assert json.loads(route.calls.last.request.content)["state"] == "Spam"
+
+    @respx.mock
+    def test_update_ticket_rejects_an_unknown_state(self) -> None:
+        """An unknown state must raise and name the valid ones."""
+        respx.get(f"{BASE_URL}/ticket_states").mock(
+            return_value=Response(
+                200,
+                json=[
+                    {"id": 2, "name": "open", "active": True},
+                    {"id": 12, "name": "Spam", "active": True},
+                ],
+            )
+        )
+        respx.put(f"{BASE_URL}/tickets/7").mock(
+            return_value=Response(200, json={"id": 7, "title": "T"})
+        )
+        request = TicketUpdateRequest.model_validate({"state": "clsoed"})
+
+        with pytest.raises(ValueError, match="Unknown ticket state 'clsoed'") as exc:
+            make_client().update_ticket(7, request)
+        assert "Spam" in str(exc.value)
+
+    @respx.mock
+    def test_create_ticket_opens_with_the_reporter_as_sender(self) -> None:
+        """The opening article belongs to the reporter, not to the agent.
+
+        Without sender and origin_by_id the article ends up as 'Agent', which
+        is wrong for anything that was reported: the ticket then reads as if
+        the agent had written to himself.
+        """
+        route = respx.post(f"{BASE_URL}/tickets").mock(
+            return_value=Response(201, json={"id": 9, "title": "Fault"})
+        )
+        request = TicketCreateRequest(
+            title="Fault",
+            group="IT-Hotline",
+            customer="reporter",
+            owner="agent",
+            article_body="Upload fails with HTTP 500.",
+            article_sender=ArticleSender.CUSTOMER,
+            article_origin_by_id=168,
+            article_content_type="text/plain",
+        )
+        make_client().create_ticket(request)
+
+        sent = json.loads(route.calls.last.request.content)
+        assert sent["customer"] == "reporter"
+        assert sent["owner"] == "agent"
+        assert sent["article"]["sender"] == "Customer"
+        assert sent["article"]["origin_by_id"] == 168
+        assert sent["article"]["content_type"] == "text/plain"
+        assert sent["article"]["body"] == "Upload fails with HTTP 500."
+
+    @respx.mock
+    def test_create_ticket_leaves_the_article_subject_empty(self) -> None:
+        """No implicit fallback to the title.
+
+        The web UI leaves the subject empty; deriving it from the title made
+        every ticket created through the API carry its title twice.
+        """
+        route = respx.post(f"{BASE_URL}/tickets").mock(
+            return_value=Response(201, json={"id": 9, "title": "Fault"})
+        )
+        request = TicketCreateRequest(
+            title="Fault",
+            group="IT-Hotline",
+            article_body="Some text",
+        )
+        make_client().create_ticket(request)
+
+        assert "subject" not in json.loads(route.calls.last.request.content)["article"]
 
 
 # ============== Articles and attachments ==============

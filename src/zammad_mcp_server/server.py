@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -237,6 +236,7 @@ def create_ticket(
     title: str,
     group: str,
     customer: str | None = None,
+    owner: str | None = None,
     ticket_type: str | None = None,
     state: str | None = None,
     priority: str | None = None,
@@ -244,21 +244,36 @@ def create_ticket(
     article_body: str | None = None,
     article_type: str = "note",
     article_internal: bool = False,
+    article_sender: str | None = None,
+    article_origin_by_id: int | None = None,
+    article_content_type: str | None = None,
 ) -> dict[str, Any]:
     """Create a new ticket.
 
     Args:
         title: Ticket title/subject
         group: Group to assign the ticket to
-        customer: Customer email or login
+        customer: Customer email or login. This is the person who has the
+            problem, not the agent working on it.
+        owner: Agent who processes the ticket (email or login)
         ticket_type: Ticket type as configured in Zammad (e.g. 'Problem',
             'Incident', 'Request'). Left unset uses the system default.
-        state: Initial state (default: 'new')
+        state: Initial state (default: 'new'). Any state the installation
+            defines is accepted; an unknown name raises an error listing the
+            valid ones.
         priority: Priority level (e.g., '1 low', '2 normal', '3 high')
-        article_subject: Subject for the initial article
-        article_body: Body text for the initial article
+        article_subject: Subject for the initial article. Left unset the
+            subject stays empty, which is what the web UI does.
+        article_body: Body text for the initial article — the reported fault
+            or the task belongs here
         article_type: Type of article (note, email, phone, web)
-        article_internal: Whether the article is internal only
+        article_internal: Whether the article is internal only. The opening
+            article of a ticket should be visible, so leave this false.
+        article_sender: 'Customer', 'Agent' or 'System'. The opening article
+            of a reported fault belongs to the reporter, so 'Customer'.
+        article_origin_by_id: Create the opening article on behalf of this
+            user ID (requires ticket.agent permission)
+        article_content_type: 'text/plain' or 'text/html'
 
     Returns:
         The created ticket details.
@@ -266,7 +281,7 @@ def create_ticket(
     check_access("create_ticket", Permission.WRITE)
     client = get_client()
 
-    from zammad_mcp_server.models import ArticleType
+    from zammad_mcp_server.models import ArticleSender, ArticleType
 
     # Validate article type
     try:
@@ -274,17 +289,33 @@ def create_ticket(
     except ValueError:
         article_type_enum = ArticleType.NOTE
 
+    # An unknown sender must not be swallowed: it decides whom the article
+    # belongs to, and a wrong owner makes the whole ticket wrong.
+    sender_enum = None
+    if article_sender:
+        try:
+            sender_enum = ArticleSender(article_sender)
+        except ValueError as exc:
+            valid = ", ".join(s.value for s in ArticleSender)
+            raise ValueError(
+                f"Unknown article sender {article_sender!r}. Valid: {valid}"
+            ) from exc
+
     request = TicketCreateRequest(
         title=title,
         group=group,
         customer=customer,
+        owner=owner,
         ticket_type=ticket_type,
-        state=state,  # type: ignore
-        priority=priority,  # type: ignore
+        state=state,
+        priority=priority,
         article_subject=article_subject,
         article_body=article_body,
         article_type=article_type_enum,
         article_internal=article_internal,
+        article_sender=sender_enum,
+        article_origin_by_id=article_origin_by_id,
+        article_content_type=article_content_type,
     )
 
     ticket = client.create_ticket(request)
@@ -311,7 +342,8 @@ def update_ticket(
         title: New title for the ticket
         group: New group to assign the ticket to
         owner: New owner (email or login)
-        state: New state (e.g., 'open', 'closed', 'pending reminder')
+        state: New state. Any state the installation defines is accepted;
+            an unknown name raises an error listing the valid ones.
         priority: New priority level
         pending_time: Pending-until timestamp in ISO format (for pending states)
         article_body: Body of a new article added together with the update
@@ -326,22 +358,13 @@ def update_ticket(
 
     from datetime import datetime
 
-    from zammad_mcp_server.models import (
-        ArticleType,
-        TicketPriority,
-        TicketState,
-    )
+    from zammad_mcp_server.models import ArticleType
 
-    # Validate state and priority; unknown values are ignored
-    state_enum = None
-    if state:
-        with contextlib.suppress(ValueError):
-            state_enum = TicketState(state)
-
-    priority_enum = None
-    if priority:
-        with contextlib.suppress(ValueError):
-            priority_enum = TicketPriority(priority)
+    # State and priority are passed through as plain strings and checked
+    # against the installation in the client. They used to be coerced into a
+    # fixed enum with contextlib.suppress(ValueError), which silently dropped
+    # every state the installation had added of its own — the call returned
+    # HTTP 200 and changed nothing.
 
     try:
         article_type_enum = ArticleType(article_type)
@@ -359,8 +382,8 @@ def update_ticket(
         title=title,
         group=group,
         owner=owner,
-        state=state_enum,
-        priority=priority_enum,
+        state=state,
+        priority=priority,
         pending_time=pending_time_parsed,
         article_body=article_body,
         article_type=article_type_enum,

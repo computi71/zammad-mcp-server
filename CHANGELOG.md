@@ -7,6 +7,29 @@
   to the Zammad API `type` field (e.g. `Problem`, `Incident`, `Request`); the
   distinct parameter name avoids shadowing the Python builtin `type` and mirrors
   the existing `article_type` mapping. When omitted, the system default applies.
+- `create_ticket` accepts `owner`, `article_sender`, `article_origin_by_id` and
+  `article_content_type`. Without them the opening article always ended up as
+  `sender: Agent` with no `origin_by`, which is wrong for anything that was
+  reported: the opening article belongs to the reporter, not to the agent
+  processing the ticket. All four are documented attributes of
+  `POST /api/v1/tickets` and its embedded `article` object.
+- `ArticleSender` enum (`Agent`, `Customer`, `System`) — the three values the
+  Zammad API accepts. An unknown sender raises instead of being ignored,
+  because the sender decides whom the article belongs to.
+- `ZammadClient.validate_state` and `validate_priority` check a name against
+  `/api/v1/ticket_states` and `/api/v1/ticket_priorities` and raise a
+  `ValueError` listing the valid names.
+
+### Fixed
+- **States defined by the installation were silently discarded.** `state` and
+  `priority` were coerced into fixed enums with
+  `contextlib.suppress(ValueError)`, so any value the enum did not know was
+  dropped without a trace: `update_ticket(state="Spam")` returned HTTP 200 and
+  changed nothing. On a grown installation this affects roughly half the
+  states. Both are now plain strings, validated against the live installation.
+- `create_ticket` no longer derives the article subject from the ticket title.
+  The web UI leaves the subject empty; the fallback made every ticket created
+  through the API carry its title twice.
 
 ## 0.3.0 (Fork: computi71)
 
